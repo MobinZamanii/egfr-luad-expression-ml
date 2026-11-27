@@ -1,0 +1,52 @@
+{
+  "warnings": [
+    "INFO: values are on a linear scale (e.g. MAS5); Phase 3 must apply log2 before modelling",
+    "1 samples are low-correlation outliers (robust z < -4.0)"
+  ],
+  "n_probes": 54675,
+  "n_samples": 246,
+  "duplicate_probe_ids": 0,
+  "duplicate_sample_ids": 0,
+  "missing_fraction": 0.0,
+  "all_nan_probes": 0,
+  "value_min": 0.05563922,
+  "value_max": 53813.79,
+  "looks_log2_scale": false,
+  "constant_probes": 0,
+  "samples_missing_metadata": [],
+  "metadata_without_expression": [],
+  "median_sample_corr_min": 0.6328739488456265,
+  "median_sample_corr_median": 0.7909522982128652,
+  "low_corr_samples": {
+    "GSM773601": 0.633
+  },
+  "median_corr_by_tissue": {
+    "primary lung tumor": 0.795,
+    "normal lung": 0.77
+  },
+  "median_shift_outliers": {},
+  "label_counts": {
+    "mutant(1)": 127,
+    "wildtype(0)": 99,
+    "unresolved_tumor": 0,
+    "non_tumor_excluded": 20
+  },
+  "driver_group_counts": {
+    "EGFR": 127,
+    "triple_negative": 68,
+    "KRAS": 20,
+    "ALK": 11
+  },
+  "tissue_counts": {
+    "primary lung tumor": 226,
+    "normal lung": 20
+  },
+  "gender_counts": {
+    "female": 130,
+    "male": 116
+  },
+  "smoking_status_counts": {
+    "Never-smoker": 123,
+    "Ever-smoker": 123
+  }
+}

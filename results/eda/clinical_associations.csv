@@ -1,0 +1,9 @@
+variable,level,n,n_mutant,frac_mutant,p_variable,OR,OR_ci_low,OR_ci_high,test_note,p_holm
+gender,female,121,77,0.6363636363636364,0.01628665596089024,,,,OR for 'male' vs 'female',0.04885996788267072
+gender,male,105,50,0.47619047619047616,0.01628665596089024,0.5224643998837547,0.3074420769143409,0.8878714712233299,OR for 'male' vs 'female',0.04885996788267072
+smoking_status,Ever-smoker,111,60,0.5405405405405406,0.5920133558219742,,,,OR for 'Never-smoker' vs 'Ever-smoker',1.0
+smoking_status,Never-smoker,115,67,0.5826086956521739,0.5920133558219742,1.184715003834029,0.7017691148717463,2.000016259715238,OR for 'Never-smoker' vs 'Ever-smoker',1.0
+pathological_stage,IA,114,77,0.6754385964912281,0.0018761946594261535,,,,chi-square (no single OR),0.007504778637704614
+pathological_stage,IB,54,26,0.48148148148148145,0.0018761946594261535,,,,chi-square (no single OR),0.007504778637704614
+pathological_stage,II,58,24,0.41379310344827586,0.0018761946594261535,,,,chi-square (no single OR),0.007504778637704614
+age_(years),age (continuous),226,127,,0.6663860268212032,,,,"Mann-Whitney; AUC(age predicts mutant)=0.483; median mut=61.0, wt=61.0",1.0

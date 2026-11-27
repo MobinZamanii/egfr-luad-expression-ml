@@ -1,0 +1,7 @@
+cohort,comparison,model,n_wildtype_group,n_mutant,auc
+GSE13213,EGFR-mut vs EGFR-wt/KRAS-mut,egfr_baseline_zscore,15,45,0.6851851851851852
+GSE13213,EGFR-mut vs EGFR-wt/KRAS-mut,enet_primary_zscore,15,45,0.9333333333333335
+GSE13213,EGFR-mut vs EGFR-wt/KRAS-mut,enet_exprfilt_zscore,15,45,0.9377777777777778
+GSE13213,EGFR-mut vs EGFR-wt/KRAS-wt,egfr_baseline_zscore,57,45,0.682261208576998
+GSE13213,EGFR-mut vs EGFR-wt/KRAS-wt,enet_primary_zscore,57,45,0.7918128654970761
+GSE13213,EGFR-mut vs EGFR-wt/KRAS-wt,enet_exprfilt_zscore,57,45,0.7988304093567251
