@@ -216,12 +216,17 @@ def validate_external(cfg, offline=False):
             L += [f"## {gse}", "- not built (run build_external)", ""]
             continue
         X, tab = pd.read_csv(fx, index_col=0), pd.read_csv(ft, index_col=0)
+        nan_frac = float(X.isna().mean().mean())
+        print(f"[{gse}] QC: {X.shape[0]} samples x {X.shape[1]} genes; missing entries = {nan_frac:.4%}; "
+              f"genes with any missing = {int((X.isna().sum(axis=0) > 0).sum())}")
         res, kr = evaluate_cohort(gse, X, tab, manifest, models, Path("results/external"), Path("figures/external"))
         cols = ["model", "auc", "auc_ci", "pr_auc", "pr_auc_ci", "mcc@0.5", "sens@0.5", "spec@0.5", "brier", "cal_slope",
-                "cal_intercept", "mean_pred", "observed", "delta_auc_vs_egfr"]
+                "cal_intercept", "mean_pred", "observed", "delta_auc_vs_egfr", "imputed_frac"]
         L += [f"## {gse} (n = {len(tab)}, mutant = {int(tab['label'].sum())}, prevalence = {tab['label'].mean():.3f})", "",
               res[cols].round(3).to_markdown(index=False), "",
-              "PR-AUC must be read against the prevalence. cal_slope < 1 = over-confident; cal_intercept shows the prevalence shift.", ""]
+              "PR-AUC must be read against the prevalence. cal_slope < 1 = over-confident; cal_intercept shows the prevalence shift. "
+              f"imputed_frac = share of model-gene entries that were missing and median-imputed (>0.10: interpret with caution). "
+              f"Raw missing entries in this cohort's gene matrix: {nan_frac:.4%}.", ""]
         if kr is not None and len(kr):
             L += ["### Stratified by KRAS (EGFR-mutant vs each kind of wild-type)", "", kr.round(3).to_markdown(index=False), ""]
     Path(p["reports"]).mkdir(exist_ok=True)

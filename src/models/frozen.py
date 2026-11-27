@@ -41,7 +41,13 @@ class FrozenModel:
         if missing:
             raise ValueError(f"{len(missing)} universe genes missing in external matrix, e.g. {missing[:5]}")
         Xh = harmonise(X_ext[universe], self.harmonisation)        # ranks use the same gene universe as development
-        Z = cohort_zscore(Xh[self.genes])
+        G = Xh[self.genes].astype(float)
+        n_nan = int(G.isna().sum().sum())
+        all_nan = int(G.isna().all(axis=0).sum())
+        G = G.fillna(G.median(axis=0))              # label-free: within-cohort median imputation of missing entries
+        Z = cohort_zscore(G).fillna(0.0)            # a gene with no data at all becomes neutral
+        self.last_imputation = {"n_entries": int(G.size), "n_imputed": n_nan,
+                                "frac_entries": n_nan / max(int(G.size), 1), "all_missing_genes": all_nan}
         return self.clf.predict_proba(Z.values)[:, 1]
 
 def sha256(path) -> str:

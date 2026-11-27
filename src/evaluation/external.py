@@ -54,6 +54,7 @@ def evaluate_cohort(cohort, X_ext, tab, manifest, models, out_dir, fig_dir, n_bo
             row["delta_auc_vs_egfr"] = "-"
         rows.append(row)
     res = pd.DataFrame(rows)
+    res["imputed_frac"] = res["model"].map(lambda n: getattr(models[n], "last_imputation", {}).get("frac_entries", np.nan))
     res.to_csv(out_dir / f"{cohort}_summary.csv", index=False)
 
     # KRAS strata: EGFR-mutant vs (wild-type & KRAS-mutant) and vs (wild-type & KRAS-wild-type)

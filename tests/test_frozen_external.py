@@ -46,3 +46,17 @@ def test_harmonisation_helpers():
     assert r.iloc[0].tolist() == [0.5, 1.0]
     c = calibration(np.array([0, 0, 1, 1, 0, 1]), np.array([.1, .2, .8, .9, .3, .7]))
     assert c["cal_slope"] > 0
+
+
+def test_missing_values_are_imputed_label_free(tmp_path):
+    Xd, yd = make(100, 100, False, 0)
+    freeze_models(Xd, yd, list(Xd.columns), tmp_path / "fr", n_prefilter=40, quick=True)
+    man, models = load_frozen(tmp_path / "fr")
+    Xe, ye = make(60, 100, True, 1)
+    Xe.iloc[3:9, 0] = np.nan                 # a few missing values in EGFR
+    Xe.iloc[:, 1] = np.nan                   # one gene with no data at all
+    tab = pd.DataFrame({"label": ye}, index=Xe.index)
+    res, _ = evaluate_cohort("NAN", Xe, tab, man, models, tmp_path / "o", tmp_path / "f", n_boot=50)
+    assert np.isfinite(res["auc"]).all()
+    b = res.set_index("model").loc["egfr_baseline_zscore", "imputed_frac"]
+    assert abs(b - 6 / 60) < 1e-9            # baseline uses EGFR only: 6 of 60 entries imputed

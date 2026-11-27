@@ -102,3 +102,9 @@ Commit this file before running Phase 3+. Later changes must be recorded as date
   RUN DISCIPLINE: `freeze` -> commit/save this protocol -> `validate_external` once. After seeing external results no model, gene list,
   harmonisation or threshold may change. A code bug found later is documented here and the run repeated with the SAME frozen models only.
   Known researcher degrees of freedom already spent on the development cohort: ~15 pipeline variants evaluated (see amendments above).
+- 2026-11-27 (second entry): TECHNICAL INCIDENT, BEFORE ANY RESULT WAS SEEN. The first call of `validate_external` crashed before computing
+  any score, metric or report: an external gene matrix contained missing values (NaN) and the frozen logistic models reject NaN.
+  No performance number was produced or inspected. CODE-ONLY FIX: within the external cohort, missing entries of each model gene are
+  median-imputed (label-free) before z-scoring; a gene with no data at all becomes neutral (0); the share of imputed entries is reported
+  per model and cohort (above 10% = interpret with caution). Frozen models, SHA-256 hashes, gene lists, harmonisation, threshold and
+  decision rules are UNCHANGED. The run is repeated with the same frozen models; the earlier commit keeps the pre-fix code.
