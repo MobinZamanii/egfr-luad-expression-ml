@@ -1,0 +1,36 @@
+# Phase 1 configuration (Data Acquisition & Audit)
+primary:
+  gse: GSE31210
+  platform: GPL570
+  # GSE31210 defines EGFR / KRAS / ALK as mutually exclusive groups -> KRAS+/ALK+ are EGFR-WT.
+  # VERIFY against Okayama et al. 2012 (Cancer Res) before the final paper.
+  infer_wt_from_other_drivers: true
+external_candidates: [GSE13213, GSE11969, GSE31852, GSE72094]
+paths:
+  raw: data/raw
+  processed: data/processed
+  metadata: data/metadata
+  reports: reports
+  cel_dir: data/raw/GSE31210_RAW   # folder with GSM*.CEL.gz (only used for scan dates)
+validation:
+  outlier_robust_z: 4.0        # flag samples whose median correlation is this many robust SDs below typical
+  max_missing_fraction: 0.05
+
+# Per-cohort settings used in Phase 7 (external validation)
+cohort_settings:
+  GSE13213: {platform: GPL6480, label_column: egfr_status, histology_column: histology, luad_values: [AD], kras_column: k-ras_status, role: primary_external}
+  GSE11969: {label_column: egfr_status,   histology_column: histology, luad_values: [AD], role: dropped_overlaps_GSE13213_only_3_independent_LUAD}
+  GSE31852: {label_column: egfr_mutation, histology_column: null,      luad_values: [],   role: exploratory_different_setting}
+  GSE72094: {platform: GPL15048, label_column: egfr_status, histology_column: null, luad_values: [], kras_column: kras_status, role: second_external_LUAD_47_mut_of_442}
+
+eda:
+  log2_offset: 1.0
+  n_top_variance_probes: 5000
+  watch_samples: [GSM773601]
+  # Pre-specified EGFR probe set on Affymetrix U133 Plus 2.0 (from memory: VERIFY against GPL570 annotation in Phase 3).
+  egfr_probes: [201983_s_at, 201984_s_at, 210984_x_at, 211550_at, 211551_at, 211607_x_at, 1565483_at, 1565484_x_at]
+
+models:
+  n_prefilter: 3000      # label-free variance filter, recomputed inside every training fold
+
+external_validation: [GSE13213, GSE72094]
