@@ -233,6 +233,98 @@ def validate_external(cfg, offline=False):
     (Path(p["reports"]) / "external_validation.md").write_text("\n".join(L) + "\n")
     print("reports/external_validation.md written")
 
+def explain(cfg, offline=False):
+    import pandas as pd
+    from src.models.frozen import load_frozen
+    from src.evaluation.explain import explain_model, write_report
+    p, gse0 = cfg["paths"], cfg["primary"]["gse"]
+    manifest, models = load_frozen(Path("results/frozen"))
+    X0 = pd.read_csv(Path(p["processed"]) / f"{gse0}_gene_log2.csv.gz", index_col=0)
+    t0 = pd.read_csv(Path(p["metadata"]) / f"{gse0}_model_table.csv", index_col=0)
+    cohorts = {gse0: (X0, t0)}
+    for gse in cfg.get("external_validation", []):
+        fx, ft = Path(p["processed"]) / f"{gse}_gene_log2.csv.gz", Path(p["metadata"]) / f"{gse}_ext_table.csv"
+        if fx.exists() and ft.exists():
+            cohorts[gse] = (pd.read_csv(fx, index_col=0), pd.read_csv(ft, index_col=0))
+    results = {}
+    for name in ("enet_primary_zscore", "enet_exprfilt_zscore"):
+        results[name] = explain_model(name, models[name], cohorts, manifest["universe"], Path("figures/interpretation"))
+        results[name]["coef_table"].to_csv(Path("results") / f"interpretation_{name}.csv")
+    write_report(results, Path(p["reports"]) / "interpretation.md")
+    print("reports/interpretation.md written")
+
+def pathways(cfg, offline=False, gmt=None, perms=2000, strata_by="default", tag=""):
+    import numpy as np, pandas as pd
+    from src.evaluation.pathways import read_gmt, run_pathways, replication_table, fig_heatmap
+    p, gse0 = cfg["paths"], cfg["primary"]["gse"]
+    if not gmt or not Path(gmt).exists():
+        raise SystemExit("Give the Hallmark file: python main.py pathways --gmt data/raw/h.all.<release>.Hs.symbols.gmt")
+    sets = read_gmt(gmt)
+    print(f"{len(sets)} gene sets read from {gmt}")
+    X0 = pd.read_csv(Path(p["processed"]) / f"{gse0}_gene_log2.csv.gz", index_col=0)
+    t0 = pd.read_csv(Path(p["metadata"]) / f"{gse0}_model_table.csv", index_col=0).loc[X0.index]
+    if strata_by == "stage" and "stage" in t0 and t0["stage"].notna().all():
+        strata = t0["stage"].astype(str).values            # permute labels only within pathological stage
+    else:
+        strata = t0["scan_batch"].values if "scan_batch" in t0 and t0["scan_batch"].notna().all() else None
+    tn = ~t0["driver_group"].astype(str).isin(["KRAS", "ALK"]).values if "driver_group" in t0 else np.ones(len(t0), bool)
+    cohorts = {gse0: {"X": X0, "y": t0["label"].values, "strata": strata,
+                      "variants": {"all": np.ones(len(t0), bool), "restricted": np.asarray(tn)}}}
+    for gse in cfg.get("external_validation", []):
+        fx, ft = Path(p["processed"]) / f"{gse}_gene_log2.csv.gz", Path(p["metadata"]) / f"{gse}_ext_table.csv"
+        if fx.exists() and ft.exists():
+            X, t = pd.read_csv(fx, index_col=0), pd.read_csv(ft, index_col=0)
+            X = X.loc[t.index]
+            kw = np.ones(len(t), bool) if "kras" not in t else ~((t["label"] == 0) & (t["kras"] == 1)).values
+            st_ext = t["stage"].fillna("NA").astype(str).values if (strata_by == "stage" and "stage" in t) else None
+            cohorts[gse] = {"X": X, "y": t["label"].values, "strata": st_ext, "variants": {"all": np.ones(len(t), bool), "restricted": kw}}
+    suffix = f"_{tag}" if tag else ""
+    res = run_pathways(cohorts, sets, Path(f"results/pathways{suffix}"), Path("figures/interpretation"), B=perms)
+    reps = replication_table(res, gse0, {"all": ("all", "all"), "restricted (no KRAS/ALK wild-type)": ("restricted", "restricted")})
+    names = list(cohorts)
+    L = ["# Exploratory pathway analysis (NOT part of the frozen protocol)", "",
+         f"- label permutation: {'within pathological stage' if strata_by == 'stage' else 'within scan batch (development) / unstratified (external)'}",
+         f"- gene sets: {Path(gmt).name} ({len(sets)} sets); permutations per test: {perms}; competitive sample-permutation test, BH FDR over sets",
+         "- S > 0: set genes are on average higher in EGFR-mutant than wild-type (AUC-based, relative to all measured genes)",
+         "- 'replicated' = FDR < 0.10 in development AND same sign with p < 0.05 in every external cohort",
+         "- 'restricted' = development without KRAS/ALK tumours; external without KRAS-mutant wild-type samples",
+         "- external p-values are nominal and descriptive; hypotheses, not findings", ""]
+    for label, tab in reps.items():
+        L += [f"## Variant: {label}", "", f"Replicated sets: {int(tab['replicated'].sum())} of {len(tab)}", "", tab.head(30).round(4).to_markdown(), ""]
+        fig_heatmap(tab, names, Path("figures/interpretation") / f"pathways{suffix}_{label.split()[0]}.png", f"Hallmark: {label}")
+        tab.to_csv(Path(f"results/pathways{suffix}") / f"replication_{label.split()[0]}.csv")
+    (Path(p["reports"]) / f"pathways{suffix}.md").write_text("\n".join(L) + "\n")
+    print(f"reports/pathways{suffix}.md written")
+
+def proliferation(cfg, offline=False, gmt=None):
+    import pandas as pd
+    from src.evaluation.pathways import read_gmt
+    from src.evaluation.proliferation import proliferation_genes, proliferation_score, check_one, write_report
+    p, gse0 = cfg["paths"], cfg["primary"]["gse"]
+    if not gmt or not Path(gmt).exists():
+        raise SystemExit("Give the Hallmark file: python main.py proliferation --gmt data/raw/h.all.<release>.Hs.symbols.gmt")
+    genes = proliferation_genes(read_gmt(gmt))
+    rows, tabs = [], []
+    X0 = pd.read_csv(Path(p["processed"]) / f"{gse0}_gene_log2.csv.gz", index_col=0)
+    pr0 = proliferation_score(X0, genes)
+    for name, f in (("enet_primary (CV out-of-fold)", Path("results/models/enet_repeated_oof.csv")),
+                    ("enet_exprfilt (CV out-of-fold)", Path("results/models_exprfilt/enet_repeated_oof.csv"))):
+        if f.exists():
+            o = pd.read_csv(f).set_index("sample")
+            r, t = check_one(f"{gse0} / {name}", o["label"].values, o["oof_pred_mean"].values, pr0.loc[o.index].values)
+            rows.append(r); tabs.append(t)
+    for gse in cfg.get("external_validation", []):
+        fs, fx = Path("results/external") / f"{gse}_scores.csv", Path(p["processed"]) / f"{gse}_gene_log2.csv.gz"
+        if fs.exists() and fx.exists():
+            sc = pd.read_csv(fs, index_col=0)
+            X = pd.read_csv(fx, index_col=0).loc[sc.index]
+            pr = proliferation_score(X, genes)
+            for m in ("enet_primary_zscore", "enet_exprfilt_zscore"):
+                r, t = check_one(f"{gse} / {m} (frozen)", sc["label"].values, sc[m].values, pr.loc[sc.index].values)
+                rows.append(r); tabs.append(t)
+    write_report(rows, tabs, Path(p["reports"]) / "proliferation_check.md")
+    print("reports/proliferation_check.md written")
+
 def overlap(cfg, offline=False):
     p = cfg["paths"]
     ids = cfg["external_candidates"]
@@ -257,7 +349,7 @@ def overlap(cfg, offline=False):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("command", choices=["phase1", "feasibility", "overlap", "eda", "batch", "build", "baselines", "models", "sensitivity", "build_external", "freeze", "validate_external"])
+    ap.add_argument("command", choices=["phase1", "feasibility", "overlap", "eda", "batch", "build", "baselines", "models", "sensitivity", "build_external", "freeze", "validate_external", "explain", "pathways", "proliferation"])
     ap.add_argument("--config", default="configs/phase1.yaml")
     ap.add_argument("--offline", action="store_true",
                     help="never download; use files already in data/raw/")
@@ -268,13 +360,20 @@ if __name__ == "__main__":
     ap.add_argument("--min-expr-quantile", type=float, default=0.0, help="drop genes below this mean-expression quantile before the variance filter")
     ap.add_argument("--exclude-sex-genes", action="store_true", help="drop X/Y-linked genes (needs `build` with chromosome info)")
     ap.add_argument("--gene-subset", default=None, help="CSV with a column `gene` to restrict the feature space (e.g. data/metadata/gene_intersection.csv)")
+    ap.add_argument("--gmt", default=None, help="gene-set file for `pathways` (MSigDB Hallmark .gmt)")
+    ap.add_argument("--perms", type=int, default=2000)
+    ap.add_argument("--strata", default="default", choices=["default", "stage"], help="label-permutation strata for `pathways`")
     ap.add_argument("--tag", default="", help="suffix for output files of a sensitivity variant")
     a = ap.parse_args()
     cfg = yaml.safe_load(open(a.config))
     cmds = {"phase1": phase1, "feasibility": feasibility, "overlap": overlap, "eda": eda,
             "batch": batch, "build": build, "baselines": baselines, "build_external": build_external,
-            "validate_external": validate_external}
-    if a.command == "freeze":
+            "validate_external": validate_external, "explain": explain}
+    if a.command == "proliferation":
+        proliferation(cfg, gmt=a.gmt)
+    elif a.command == "pathways":
+        pathways(cfg, gmt=a.gmt, perms=a.perms, strata_by=a.strata, tag=a.tag)
+    elif a.command == "freeze":
         freeze(cfg, quick=a.quick)
     elif a.command == "sensitivity":
         sensitivity(cfg, model_name=a.models.split(",")[0].strip(), repeats=a.repeats, tag=a.tag)
