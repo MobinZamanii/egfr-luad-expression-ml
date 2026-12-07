@@ -108,7 +108,3 @@ Commit this file before running Phase 3+. Later changes must be recorded as date
   median-imputed (label-free) before z-scoring; a gene with no data at all becomes neutral (0); the share of imputed entries is reported
   per model and cohort (above 10% = interpret with caution). Frozen models, SHA-256 hashes, gene lists, harmonisation, threshold and
   decision rules are UNCHANGED. The run is repeated with the same frozen models; the earlier commit keeps the pre-fix code.
-- 2026-11-29: POST-VALIDATION EXPLORATORY ANALYSES (not pre-specified; descriptive; no model changed): interpretation of frozen
-  linear models (coefficients, direction replication, group contrasts), Hallmark pathway analysis (competitive sample-permutation test,
-  with and without KRAS/ALK restriction and with stage-stratified permutations) and a proliferation-confounding check
-  (E2F_TARGETS + G2M_CHECKPOINT score). MSigDB release v2026.2.Hs. Findings are hypotheses, reported as exploratory.
